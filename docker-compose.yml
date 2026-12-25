@@ -1,0 +1,10 @@
+services:
+  stadt-land-fluss:
+    build: .
+    image: stadt-land-fluss
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      ROUND_SECONDS: 30
+    # Run exactly one container: lobbies live in its memory.

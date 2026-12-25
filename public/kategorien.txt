@@ -1,0 +1,479 @@
+Stadt
+Land
+Fluss
+Name
+Tier
+Beruf
+Pflanze
+Farbe
+Essen
+Musikinstrument
+Berühmte Person
+Marke
+Ausrede fürs Zuspätkommen
+Etwas, das nicht in die Waschmaschine gehört
+Schlechter Name für ein Haustier
+Etwas für die einsame Insel
+Etwas, das im Kühlschrank vergessen wird
+Grund, eine Party früh zu verlassen
+Unpassendes Geschenk
+Etwas, das man im Urlaub vergisst
+Schimpfwort für Kinderohren
+Etwas Lautes
+Etwas, das klebt
+Erfundenes Wort
+Etwas in der Handtasche
+Etwas Rundes
+Etwas, das stinkt
+Typischer Satz von Eltern
+Peinlicher Moment
+Superkraft
+Etwas, das man nie wegwirft
+Gedanke um drei Uhr nachts
+Vogel
+Fisch
+Insekt
+Baum
+Blume
+Hunderasse
+Pilz
+Berg
+Insel
+See
+Wetterbegriff
+Edelstein
+Obst
+Gemüse
+Getränk
+Gericht
+Süßigkeit
+Gewürz oder Kraut
+Käsesorte
+Brotsorte
+Nachtisch
+Kuchen
+Nudelsorte
+Pizzabelag
+Frühstück
+Gegenstand im Haus
+Möbelstück
+Kleidungsstück
+Werkzeug
+Küchengerät
+Im Badezimmer
+Fahrzeug
+Automarke
+Geschäft
+Körperteil
+Material
+Schmuck
+Sportart
+Sportler oder Sportlerin
+Fußballverein
+Hobby
+Gesellschaftsspiel
+Kartenspiel
+Sportgerät
+Tanz
+Olympische Disziplin
+Schwimmstil
+Urlaubsziel
+Film
+Serie
+Sänger oder Sängerin
+Band
+Musikrichtung
+Lied
+Schauspieler oder Schauspielerin
+Zeichentrickfigur
+Superheld
+Märchen
+Buch
+Videospiel
+Schulfach
+Schulsache
+Bundesland
+Sprache
+Nachbarland Deutschlands
+Mathebegriff
+Erfindung
+Organ
+Zahlwort
+Fremdwort
+Wort mit Doppelbuchstaben
+Spielzeug
+Kuscheltier
+Tier mit vier Beinen
+Etwas Süßes
+Auf dem Spielplatz
+Etwas Grünes
+Etwas mit Rädern
+Etwas, das fliegt
+Lieblingsessen
+Im Schulranzen
+Buch- oder Hörspielfigur
+Etwas Weiches
+Cocktail
+Biersorte
+Weinsorte
+Ausrede fürs Absagen
+Reiseziel
+Bürojob
+Dating-No-Go
+Wort vom Amt
+Anschaffung in der Midlife-Crisis
+Grund für schlechten Schlaf
+Lebensweisheit
+Streitpunkt im Haushalt
+Hauptstadt
+Gebirge
+Komponist oder Komponistin
+Maler oder Malerin
+Chemisches Element
+Schriftsteller oder Schriftstellerin
+Erfinder oder Erfinderin
+Physiker oder Physikerin
+Oper
+Sternbild
+Krankheit
+Antike Gottheit
+Dinosaurier
+Vulkan
+Weihnachtsessen
+Geschenk
+Weihnachtslied
+Winterbegriff
+Weihnachtsfilm
+Etwas Rotes
+Vorname
+Babyprodukt
+Kinderlied
+Erstes Wort
+Gruselfigur
+Kostüm
+Horrorfilm
+Etwas Schwarzes
+Gruseliges Geräusch
+Etwas aus dem Kürbis
+Partyspiel
+Glückwunsch
+Partygetränk
+Etwas für die Deko
+Gepäckstück
+Am Strand
+Verkehrsmittel
+Souvenir
+Sehenswürdigkeit
+Meerestier
+Reptil
+Säugetier
+Haustier
+Bauernhoftier
+Zootier
+Tier im Wald
+Ausgestorbenes Tier
+Katzenrasse
+Pferderasse
+Schmetterling
+Zimmerpflanze
+Kräuter im Garten
+Getreide
+Nuss
+Beere
+Wüste
+Meer oder Ozean
+Wasserfall
+Naturkatastrophe
+Himmelskörper
+Planet
+Wolkenart
+Gestein oder Mineral
+Land in Europa
+Land in Afrika
+Land in Asien
+Stadt in Deutschland
+Stadt in Österreich oder der Schweiz
+Dorf
+Straßenname
+Insel in Europa
+Flughafen
+Fluss in Europa
+Landschaftsform
+Kontinent oder Region
+Einwohnerbezeichnung
+Dialektwort
+Fast Food
+Suppe
+Soße
+Salat
+Wurstsorte
+Fleischgericht
+Vegetarisches Gericht
+Gericht aus Italien
+Asiatisches Gericht
+Snack
+Eissorte
+Kekssorte
+Schokoladenmarke
+Brotaufstrich
+Müslizutat
+Teesorte
+Kaffeespezialität
+Saft
+Schnaps oder Likör
+Grillgut
+Backzutat
+Etwas aus der Bäckerei
+Restaurantkette
+Kochbegriff
+Etwas, das man nicht essen sollte
+Im Wohnzimmer
+Im Schlafzimmer
+In der Küche
+Im Keller
+Im Garten
+In der Garage
+Putzmittel
+Elektrogerät
+Etwas mit Stecker
+Etwas mit Batterie
+Etwas aus Holz
+Etwas aus Glas
+Etwas aus Plastik
+Etwas aus Metall
+Etwas Zerbrechliches
+Verpackung
+Behälter
+Etwas im Supermarkt
+Drogerieartikel
+Kosmetikprodukt
+Frisur
+Schuhart
+Accessoire
+Stoff
+Muster
+Etwas mit Knöpfen
+Etwas, das man faltet
+Etwas, das man aufzieht
+Handwerksberuf
+Beruf mit Uniform
+Beruf im Krankenhaus
+Traumberuf als Kind
+Arbeitsplatz
+Politiker oder Politikerin
+Historische Person
+König oder Königin
+Wissenschaftler oder Wissenschaftlerin
+Moderator oder Moderatorin
+Influencer
+Comedian
+Model
+Berühmter Koch oder berühmte Köchin
+Fiktiver Bösewicht
+Familienmitglied
+Spitzname
+Nachname
+Mädchenname
+Jungenname
+Name mit drei Buchstaben
+Knochen
+Krankheitssymptom
+Medikament
+Arzt-Fachrichtung
+Gefühl
+Charaktereigenschaft
+Positive Eigenschaft
+Schlechte Angewohnheit
+Gesichtsausdruck
+Geräusch, das der Körper macht
+Etwas für die Gesundheit
+Musical
+Theaterstück
+Kinderserie
+Zeichentrickfilm
+Disney-Figur
+Comicfigur
+Romanfigur
+Filmtitel mit Zahl
+Fernsehsendung
+Quizshow
+Radiosender
+Zeitung oder Zeitschrift
+App
+Webseite
+Social-Media-Begriff
+Podcast
+Youtuber
+Popstar
+Rapper
+Deutscher Schlager
+Song aus den 80ern
+Videospielfigur
+Spielekonsole
+Brettspielfigur
+Märchenfigur
+Fabelwesen
+Sagengestalt
+Zauberspruch
+Gemälde
+Kunstrichtung
+Museum
+Ballsportart
+Wintersport
+Wassersport
+Kampfsport
+Extremsport
+Sportbegriff
+Fußballspieler oder Fußballspielerin
+Fußballbegriff
+Stadion
+Turnübung
+Fitnessübung
+Freizeitpark
+Ausflugsziel
+Etwas zum Sammeln
+Bastelmaterial
+Handarbeit
+Campingzubehör
+Wanderausrüstung
+Kinderspiel draußen
+Trinkspiel
+Computerbegriff
+Programmiersprache
+Technikmarke
+Handyhersteller
+Automodell
+Motorradmarke
+Flugzeugtyp
+Schiffstyp
+Raumfahrtbegriff
+Maßeinheit
+Geometrische Form
+Physikbegriff
+Biologiebegriff
+Medizinisches Gerät
+Werkzeug im Labor
+Abkürzung
+Wort mit Ä, Ö oder Ü
+Wort mit mehr als 10 Buchstaben
+Zusammengesetztes Wort
+Verb
+Adjektiv
+Gegenteilpaar
+Anglizismus
+Jugendwort
+Altmodisches Wort
+Redewendung
+Sprichwort
+Zungenbrecher
+Reimwort auf -ung
+Kosename
+Schimpfwort (jugendfrei)
+Begrüßung oder Abschied in einer anderen Sprache
+Ausruf
+Lautmalerei
+Palindrom
+Feiertag
+Ostern
+Sommerbegriff
+Herbstbegriff
+Frühlingsbegriff
+Hochzeit
+Geburtstag
+Silvester
+Karneval oder Fasching
+Volksfest
+Festival
+Historisches Ereignis
+Krieg oder Schlacht
+Epoche
+Etwas im Klassenzimmer
+Etwas im Büro
+Bürobegriff
+Meeting-Floskel
+Ausrede für fehlende Hausaufgaben
+Fach an der Uni
+Studiengang
+Abschluss oder Titel
+Firma
+Startup-Begriff
+Banking-Begriff
+Währung
+Steuer- oder Behördenbegriff
+Etwas, das man nicht im Bett haben möchte
+Etwas, das man heimlich tut
+Schlechter Bandname
+Schlechter Name für ein Restaurant
+Name für einen Roboter
+Name für ein Boot
+Name für ein Einhorn
+Erfundene Krankheit
+Erfundenes Gericht
+Etwas, das Oma sagt
+Etwas, das ein Lehrer sagt
+Satz beim ersten Date
+Etwas, das man auf einer Beerdigung nicht sagen sollte
+Schlechte Geschäftsidee
+Etwas, das man im Aufzug nicht tun sollte
+Was der Hund denkt
+Schlagzeile von morgen
+Neues Unwort des Jahres
+Geheimes Talent
+Etwas, das man laut ruft
+Grund, nicht zur Arbeit zu gehen
+Etwas, das man nachts hört
+Etwas, das schneller wird
+Etwas Teures
+Etwas Billiges
+Etwas Kaltes
+Etwas Heißes
+Etwas Spitzes
+Etwas Durchsichtiges
+Etwas Unsichtbares
+Etwas, das wächst
+Etwas mit Löchern
+Etwas mit Flügeln
+Etwas, das man zählen kann
+Etwas, das man teilt
+Etwas, das man verliert
+Etwas Gelbes
+Etwas Blaues
+Etwas Weißes
+Etwas, das glänzt
+Etwas, das summt
+Etwas, das schmilzt
+Büro- oder Schulmaterial
+Pflanzenfresser
+Tier einer Region
+Teil des Hauses
+Film/Serie/Buch eines Genres
+Duft
+Medizinischer Fachbegriff
+Weltstadt
+Farbton einer Farbe
+Wort mit Doppellaut
+Wort mit stummem Buchstaben
+Name, den du nie deinem Kind geben würdest
+Name für ein imaginäres Haustier
+Galaxie oder Nebel
+Verbrechen
+Droge
+Verstorbene Berühmtheit
+Scheidungsgrund
+Sportmannschaft
+Luxusmarke
+Figur aus deinem Lieblingsuniversum
+Gegenstand aus deinem Lieblings-Videospiel
+Etwas, das du auf dem Roadtrip gesehen hast
+Sexstellung
+Girlband
+Band aus den 90ern
+Cartoon aus den 90ern
+Serie aus den 90ern
+Spiel aus den 90ern
+Schule
+Hochschule oder Uni
+Flughafencode
+Oscar-prämierter Film
+Lehrer aus deiner Schulzeit
+Gericht einer Landesküche
