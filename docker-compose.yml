@@ -3,8 +3,15 @@ services:
     build: .
     image: stadt-land-fluss
     restart: unless-stopped
-    ports:
-      - "3000:3000"
     environment:
       ROUND_SECONDS: 30
+    # No published port: Nginx Proxy Manager reaches it as http://stadt-land-fluss:3000 on its network.
+    # For local use without the proxy, run: docker run -p 3000:3000 stadt-land-fluss
+    networks:
+      - nginx
     # Run exactly one container: lobbies live in its memory.
+
+networks:
+  nginx:
+    external: true
+    name: nginx_default
