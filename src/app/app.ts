@@ -26,7 +26,7 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
   template: `
     @if (!s()) {
       <main class="join card pop">
-        <h1 class="logo">Stadt<span>,</span> Land<span>,</span> Fluss</h1>
+        <h1 class="logo"><img src="logo.svg" alt="SLF Game" width="300" height="110" /></h1>
         <p class="tagline">Das Wortspiel. Live mit Freunden.</p>
         <label class="field">Dein Name
           <input #name maxlength="20" autocomplete="nickname" [value]="myName" (input)="myName = name.value" (keydown.enter)="create()" />
@@ -43,7 +43,7 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
     } @else {
       @let st = s()!;
       <header class="top">
-        <h1 class="logo small">Stadt<span>,</span> Land<span>,</span> Fluss</h1>
+        <h1 class="logo small"><img src="logo.svg" alt="SLF Game" width="300" height="110" /></h1>
         <div class="code-pill" title="Lobby-Code">#&nbsp;<b>{{ st.code }}</b></div>
       </header>
 
@@ -164,9 +164,9 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
     input:disabled { background: #f1f7ee; color: var(--muted); }
     kbd { font: inherit; font-weight: 800; font-size: .8em; background: var(--white); border: 2px solid var(--ink); border-radius: 6px; padding: 0 .35em; box-shadow: 0 2px 0 var(--ink); }
 
-    .logo { font-size: clamp(2rem, 7vw, 3.2rem); font-weight: 900; letter-spacing: -.02em; margin: 0; line-height: 1.05; color: var(--ink); text-shadow: 3px 3px 0 var(--green); }
-    .logo span { color: var(--green); text-shadow: none; }
-    .logo.small { font-size: clamp(1.3rem, 4.5vw, 1.8rem); text-shadow: 2px 2px 0 var(--green); }
+    .logo { margin: 0; line-height: 0; }
+    .logo img { width: min(280px, 80%); height: auto; }
+    .logo.small img { width: clamp(120px, 30vw, 170px); }
 
     /* Join screen */
     .join { max-width: 440px; margin: 6vh auto 0; padding: 2rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; text-align: center; }

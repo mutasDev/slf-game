@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 110" role="img" aria-label="SLF Game">
+  <defs>
+    <path id="tile" d="M15 0H53A15 15 0 0 1 68 15V53A15 15 0 0 1 53 68H15A15 15 0 0 1 0 53V15A15 15 0 0 1 15 0Z"/>
+    <path id="s" d="M46 22C42 15 24 15 23.5 25C23 34 45 33 45.5 43C46 54 27 56 21.5 47"/>
+    <path id="l" d="M25 17V51H45"/>
+    <path id="f" d="M45 17H25V52M25 33H41"/>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(10 18) rotate(-6 34 34)">
+      <use href="#tile" y="6" fill="#0b3d1e"/><use href="#tile" fill="#3fe05a" stroke="#0b3d1e" stroke-width="4"/>
+      <use href="#s" stroke="#0b3d1e" stroke-width="16"/><use href="#s" stroke="#fff" stroke-width="8"/>
+    </g>
+    <g transform="translate(84 20) rotate(4 34 34)">
+      <use href="#tile" y="6" fill="#0b3d1e"/><use href="#tile" fill="#3fe05a" stroke="#0b3d1e" stroke-width="4"/>
+      <use href="#l" stroke="#0b3d1e" stroke-width="16"/><use href="#l" stroke="#fff" stroke-width="8"/>
+    </g>
+    <g transform="translate(158 18) rotate(-3 34 34)">
+      <use href="#tile" y="6" fill="#0b3d1e"/><use href="#tile" fill="#3fe05a" stroke="#0b3d1e" stroke-width="4"/>
+      <use href="#f" stroke="#0b3d1e" stroke-width="16"/><use href="#f" stroke="#fff" stroke-width="8"/>
+    </g>
+    <g transform="translate(228 46) rotate(8 33 16)">
+      <rect y="4" width="66" height="32" rx="16" fill="#0b3d1e"/>
+      <rect width="66" height="32" rx="16" fill="#ffd43b" stroke="#0b3d1e" stroke-width="3"/>
+      <path stroke="#0b3d1e" stroke-width="2.8" d="M18 12C16.5 9.6 13.5 9.3 11.8 10C9.3 11 8.3 13.5 8.3 16C8.3 19.5 10.3 22.5 13.6 22.5C16.3 22.5 18.2 20.8 18.2 17.6H14.4M21.9 22.5L26.75 9.5L31.6 22.5M23.7 18H29.8M35.4 22.5V9.5L40.75 17L46.1 9.5V22.5M57.7 9.5H49.9V22.5H57.7M49.9 16H56"/>
+    </g>
+  </g>
+</svg>
