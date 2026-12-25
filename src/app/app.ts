@@ -35,22 +35,32 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
         <h1 class="logo"><img src="logo.svg" alt="SLF Game" width="300" height="110" /></h1>
         <p class="tagline">Das Wortspiel. Live mit Freunden.</p>
         <label class="field">Dein Name
-          <input #name maxlength="20" autocomplete="nickname" [value]="myName" (input)="myName = name.value" (keydown.enter)="create()" />
+          <input #name maxlength="20" autocomplete="nickname" [value]="myName" (input)="myName = name.value"
+                 [autofocus]="invited && !myName" (keydown.enter)="invited ? connect(joinCode) : create()" />
         </label>
-        <button class="btn big" (click)="create()" [disabled]="!myName.trim()">Neue Lobby</button>
-        <div class="or"><span>oder beitreten</span></div>
-        <div class="row">
-          <input #code class="code-input" placeholder="horse-duck-country" aria-label="Lobby-Code" autocapitalize="off" autocorrect="off" spellcheck="false"
-                 [value]="joinCode" (input)="joinCode = code.value" (keydown.enter)="connect(joinCode)" />
-          <button class="btn alt" (click)="connect(joinCode)" [disabled]="!myName.trim() || !joinCode.trim()">Beitreten</button>
-        </div>
+        @if (invited) {
+          <p class="invite">Du bist eingeladen in <b class="mark">{{ joinCode }}</b></p>
+          <button class="btn big" (click)="connect(joinCode)" [disabled]="!myName.trim()">{{ myName.trim() ? 'Beitreten als ' + myName.trim() : 'Beitreten' }}</button>
+          <button class="link" (click)="invited = false">Lieber eine neue Lobby starten</button>
+        } @else {
+          <button class="btn big" (click)="create()" [disabled]="!myName.trim()">Neue Lobby</button>
+          <div class="or"><span>oder beitreten</span></div>
+          <div class="row">
+            <input #code class="code-input" placeholder="horse-duck-country" aria-label="Lobby-Code" autocapitalize="off" autocorrect="off" spellcheck="false"
+                   [value]="joinCode" (input)="joinCode = code.value" (keydown.enter)="connect(joinCode)" />
+            <button class="btn alt" (click)="connect(joinCode)" [disabled]="!myName.trim() || !joinCode.trim()">Beitreten</button>
+          </div>
+        }
         @if (error()) { <p class="error">{{ error() }}</p> }
       </main>
     } @else {
       @let st = s()!;
       <header class="top">
         <h1 class="logo small"><img src="logo.svg" alt="SLF Game" width="300" height="110" /></h1>
-        <div class="code-pill" title="Lobby-Code">#&nbsp;<b>{{ st.code }}</b></div>
+        <div class="code-box">
+          <div class="code-pill" title="Lobby-Code">#&nbsp;<b>{{ st.code }}</b></div>
+          <button class="btn invite-btn" (click)="invite(st.code)" aria-live="polite">{{ copied() ? 'Link kopiert!' : 'Einladen' }}</button>
+        </div>
       </header>
 
       <ul class="players" aria-label="Punkte">
@@ -247,6 +257,9 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
     /* Game header */
     .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .code-box { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+    .btn.invite-btn { background: var(--white); padding: .35rem .9rem; font-size: .95rem; }
+    .invite { margin: 0; font-weight: 700; }
     .code-pill { background: var(--yellow); border: 3px solid var(--ink); border-radius: 999px; padding: .3rem .9rem; box-shadow: 0 4px 0 var(--ink); font-weight: 700; user-select: all; }
     .players { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 1rem 0; }
     .player { display: flex; align-items: center; gap: .45rem; background: var(--white); border: 2px solid var(--ink); border-radius: 999px; padding: .2rem .35rem .2rem .25rem; font-weight: 700; }
@@ -382,7 +395,11 @@ export class App {
   protected readonly desktop = DESKTOP;
   // Remembered so a reload can rejoin the same seat with one click.
   protected myName = localStorage.getItem('name') ?? '';
-  protected joinCode = localStorage.getItem('code') ?? '';
+  // An invite link is the lobby code as the path: slfgame.mutas.dev/horse-duck-country
+  private linked = /^\/[a-z]+-[a-z]+-[a-z]+$/i.test(location.pathname) ? location.pathname.slice(1).toLowerCase() : '';
+  protected invited = !!this.linked;
+  protected joinCode = this.linked || (localStorage.getItem('code') ?? '');
+  protected copied = signal(false);
   private es?: EventSource;
   private inputs = viewChildren<ElementRef<HTMLInputElement>>('answer');
 
@@ -420,6 +437,7 @@ export class App {
         const saved = JSON.parse(localStorage.getItem(this.listKey(st)) ?? 'null');
         this.values.set(st.mode === 'list' ? (saved?.length === st.rows.length ? saved : st.rows.map(r => r.letter)) : st.cols.map(c => c.letter ?? ''));
       }
+      if (!this.s()) history.replaceState(null, '', '/' + st.code); // the address bar is now the invite link
       this.s.set(st);
       // On desktop, put the cursor in the first open field whenever play (re)starts.
       const first = st.mode === 'list' ? this.values().findIndex(v => v.trim().length < 2) : st.cols.findIndex(c => c.letter);
@@ -432,8 +450,21 @@ export class App {
       if (es.readyState !== EventSource.CLOSED) return;
       const wasIn = !!this.s();
       this.s.set(null);
+      this.invited = false;
+      history.replaceState(null, '', '/');
       this.error.set(wasIn ? 'Die Lobby gibt es nicht mehr, zum Beispiel nach einem Server-Neustart. Starte eine neue.' : 'Lobby nicht gefunden, voll oder nicht erreichbar.');
     };
+  }
+
+  // Phones get the system share sheet; desktops (where it is often missing or odd) get the link copied.
+  protected async invite(code: string) {
+    const url = `${location.origin}/${code}`;
+    if (!DESKTOP && navigator.share) return navigator.share({ title: 'SLF Game', text: 'Spiel SLF mit mir!', url }).catch(() => {});
+    // Copying can be refused (in-app browsers, strict settings): then the share sheet, or a box to copy from by hand.
+    const ok = await navigator.clipboard?.writeText(url).then(() => true, () => false);
+    if (!ok) return navigator.share ? navigator.share({ title: 'SLF Game', url }).catch(() => {}) : void prompt('Einladungslink zum Kopieren:', url);
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 2000);
   }
 
   // 1, 2, 3 jump to that column. Digits don't belong in answers, so while playing they are always hotkeys.
