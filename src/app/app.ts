@@ -1,11 +1,17 @@
 import { Component, signal, computed, viewChildren, ElementRef } from '@angular/core';
 
 interface Player { id: string; name: string; score: number; online: boolean }
+interface Row { letter: string; cat: string }
 interface Answer { name: string; letter: string; cat: string; word: string; ok: boolean }
 interface State {
   code: string;
-  phase: 'lobby' | 'playing' | 'voting' | 'countdown' | 'over';
+  phase: 'lobby' | 'playing' | 'voting' | 'countdown' | 'over' | 'roundover';
+  mode: 'columns' | 'list' | 'practice';
   round: number;
+  listRound: number;
+  rows: Row[];
+  skips: string[];
+  result: { name: string; rows: (Row & { word: string })[] } | null;
   countdown: number;
   timeLeft: number;
   roundSeconds: number;
@@ -13,7 +19,7 @@ interface State {
   lettersLeft: number;
   cols: { letter: string | null; cat: string }[];
   players: Player[];
-  pending: { playerId: string; name: string; letter: string; cat: string; word: string; votes: Record<string, boolean> } | null;
+  pending: { playerId: string; name: string; letter: string; cat: string; word: string; rows?: (Row & { word: string })[]; votes: Record<string, boolean> } | null;
   answers: Answer[];
 }
 
@@ -55,25 +61,50 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
         }
       </ul>
 
-      @if (st.phase === 'lobby' || st.phase === 'over') {
+      @if (st.phase === 'lobby' || st.phase === 'over' || st.phase === 'roundover') {
         <section class="card panel pop">
           @if (st.phase === 'over') {
             <div class="trophy">🏆</div>
-            <h2>{{ leader() }} gewinnt!</h2>
+            <h2>{{ leader() || 'Niemand' }} gewinnt!</h2>
             <p>Alle Buchstaben sind gespielt.</p>
+          } @else if (st.phase === 'roundover') {
+            @if (st.result; as res) {
+              <div class="trophy">🎉</div>
+              <h2>{{ res.name }} hat die Liste geschafft!</h2>
+              <p>+1 Punkt in Runde {{ st.listRound }}. @if (leader()) { Es führt {{ leader() }}. }</p>
+            } @else {
+              <h2>Runde {{ st.listRound }} beendet</h2>
+              <p>Niemand bekommt einen Punkt. @if (leader()) { Es führt {{ leader() }}. }</p>
+            }
+            <button class="btn big" (click)="post('next')">Nächste Runde</button>
+            @if (st.result; as res) {
+              <details class="result">
+                <summary>Liste von {{ res.name }} ansehen</summary>
+                <ol class="vlist">
+                  @for (r of res.rows; track $index) { <li><span class="letter mini">{{ r.letter }}</span><span class="what"><small>{{ r.cat }}</small><b>{{ r.word }}</b></span></li> }
+                </ol>
+              </details>
+            }
           } @else {
             <h2>Warten auf Mitspieler</h2>
             <p>Teile den Code <b class="mark">{{ st.code }}</b>. Wer will, startet das Spiel.</p>
           }
-          <button class="btn big" (click)="post('start')">{{ st.phase === 'over' ? 'Nochmal spielen' : 'Spiel starten' }}</button>
+          <p class="pick">{{ st.phase === 'lobby' ? 'Spielmodus wählen:' : 'Oder ein neues Spiel, Punkte wieder auf 0:' }}</p>
+          <div class="modes" [class.quiet]="st.phase === 'roundover'">
+            <button class="btn mode" (click)="post('start', { mode: 'columns' })"><b>3 Spalten</b><small>Wer zuerst, gewinnt. 30 s pro Runde</small></button>
+            <button class="btn alt mode" (click)="post('start', { mode: 'list' })"><b>Liste A–Z</b><small>26 Kategorien. Wer zuerst fertig ist, punktet</small></button>
+            <button class="btn calm mode" (click)="post('start', { mode: 'practice' })"><b>Üben</b><small>Endlos, ohne Zeit und ohne Abstimmung</small></button>
+          </div>
         </section>
       }
 
-      @if (st.cols.length && st.phase !== 'over') {
+      @if (st.mode !== 'list' && st.cols.length && st.phase !== 'over') {
+        @if (st.mode === 'columns') {
         <div class="timer" [class.warn]="st.timeLeft <= 10" [class.low]="st.timeLeft <= 5" role="timer" [attr.aria-label]="st.timeLeft + ' Sekunden'">
           <div class="bar"><div class="fill" [style.width.%]="(st.timeLeft / st.roundSeconds) * 100"></div></div>
           <span class="secs">{{ st.timeLeft }}s</span>
         </div>
+        }
 
         <div class="board">
           @for (c of st.cols; track s()!.round + ':' + $index; let i = $index) {
@@ -93,17 +124,53 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
           }
         </div>
         <p class="hint">
-          Noch {{ st.lettersLeft }} Buchstaben im Beutel
+          @if (st.mode === 'practice') {
+            Übungsmodus: endlos, jedes Wort zählt.
+            <button class="link" (click)="post('stop')">Üben beenden</button>
+          } @else { Noch {{ st.lettersLeft }} Buchstaben im Beutel }
           @if (desktop) { · Spalte wählen mit <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, abschicken mit <kbd>Enter</kbd> }
         </p>
+      }
+
+      @if (st.mode === 'list' && st.rows.length && (st.phase === 'playing' || st.phase === 'voting')) {
+        <div class="timer">
+          <div class="bar"><div class="fill" [style.width.%]="(filled() / st.rows.length) * 100"></div></div>
+          <span class="secs">{{ filled() }}/{{ st.rows.length }}</span>
+        </div>
+        <ol class="list">
+          @for (r of st.rows; track s()!.round + ':' + $index; let i = $index) {
+            <li class="card row" [class.ok]="values()[i].trim().length >= 2">
+              <span class="letter mini">{{ r.letter }}</span>
+              <label class="rcat" [attr.for]="'row' + i">{{ r.cat }}</label>
+              <input #answer [id]="'row' + i"
+                [value]="values()[i]"
+                [disabled]="st.phase !== 'playing'"
+                autocomplete="off" autocapitalize="sentences" enterkeyhint="next"
+                (input)="type(i, $any($event.target))"
+                (keydown.enter)="nextRow(i)" />
+            </li>
+          }
+        </ol>
+        <div class="dock">
+          <button class="btn skip" [class.chosen]="st.skips.includes(me?.id ?? '')" (click)="post('skip')"
+                  [title]="'Mehr als die Hälfte beendet die Runde ohne Punkt'">Runde beenden {{ st.skips.length }}/{{ online() }}</button>
+          <button class="btn big" [disabled]="filled() < st.rows.length || st.phase !== 'playing'" (click)="finishList()">Fertig! ✋</button>
+        </div>
       }
 
       @if (st.phase === 'voting' && st.pending; as p) {
         <div class="overlay">
           <section class="card modal pop" role="dialog" aria-label="Abstimmung">
-            <p class="who"><b>{{ p.name }}</b> sagt</p>
-            <p class="claim"><span class="letter mini">{{ p.letter }}</span>{{ p.cat }}</p>
-            <p class="word">{{ p.word }}</p>
+            @if (p.rows) {
+              <p class="who"><b>{{ p.name }}</b> ist fertig! Stimmt die Liste?</p>
+              <ol class="vlist">
+                @for (r of p.rows; track $index) { <li><span class="letter mini">{{ r.letter }}</span><span class="what"><small>{{ r.cat }}</small><b>{{ r.word }}</b></span></li> }
+              </ol>
+            } @else {
+              <p class="who"><b>{{ p.name }}</b> sagt</p>
+              <p class="claim"><span class="letter mini">{{ p.letter }}</span>{{ p.cat }}</p>
+              <p class="word">{{ p.word }}</p>
+            }
             @if (p.playerId === me?.id) {
               <p class="wait">Die anderen stimmen ab<span class="dots">…</span></p>
             } @else {
@@ -174,8 +241,8 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
     .field { display: flex; flex-direction: column; gap: .35rem; text-align: left; font-weight: 800; }
     .or { display: flex; align-items: center; gap: .75rem; color: var(--muted); font-weight: 700; font-size: .9rem; }
     .or::before, .or::after { content: ''; flex: 1; border-top: 2px dashed var(--green); }
-    .row { display: flex; gap: .6rem; }
-    .row input { min-width: 0; font-size: 1.05rem; }
+    .join .row { display: flex; gap: .6rem; }
+    .join .row input { min-width: 0; font-size: 1.05rem; }
     .error { margin: 0; color: #b4231f; font-weight: 800; }
 
     /* Game header */
@@ -241,6 +308,33 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
     }
     .banner { padding: .8rem 1.2rem; font-weight: 800; margin: 0; }
 
+    /* Mode picker */
+    .pick { color: var(--muted); font-weight: 700; margin: 1.4rem 0 .6rem !important; }
+    .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+    .btn.calm { background: var(--white); }
+    .link { background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: var(--ink); text-decoration: underline; cursor: pointer; }
+    .btn.mode { display: flex; flex-direction: column; gap: .2rem; padding: .9rem 1rem; }
+    .btn.mode b { font-size: 1.2rem; font-weight: 900; }
+    .btn.mode small { font-weight: 600; font-size: .85rem; }
+    .modes.quiet .btn { background: var(--white); }
+    .result { margin-top: 1rem; text-align: left; }
+    .result summary { cursor: pointer; font-weight: 800; text-align: center; }
+
+    /* List mode */
+    .list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: .6rem; }
+    .row { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'letter cat' 'letter input'; align-items: center; gap: .25rem .7rem; padding: .55rem .7rem; box-shadow: 0 4px 0 var(--ink); border-radius: 14px; }
+    .row .letter { grid-area: letter; width: 2.6rem; height: 2.6rem; font-size: 1.5rem; }
+    .row.ok { background: var(--green-soft); }
+    .rcat { grid-area: cat; font-weight: 800; font-size: .95rem; }
+    .row input { grid-area: input; font-size: 1.05rem; padding: .4rem .6rem; border-width: 2px; }
+    .dock { position: sticky; bottom: 0; z-index: 5; display: flex; gap: .8rem; justify-content: flex-end; align-items: center; padding: .8rem 0 max(.8rem, env(safe-area-inset-bottom)); margin-top: .8rem; background: linear-gradient(transparent, var(--bg) 35%); }
+    .btn.skip { background: var(--white); font-size: .95rem; }
+    .btn.skip.chosen { background: var(--coral); }
+    .vlist { list-style: none; padding: 0; margin: .8rem 0; display: grid; gap: .35rem; max-height: 50vh; overflow: auto; text-align: left; }
+    .vlist li { display: flex; align-items: center; gap: .6rem; padding: .3rem .4rem; border-bottom: 1px dashed var(--green-soft); }
+    .what { display: flex; flex-direction: column; min-width: 0; }
+    .what small { color: var(--muted); font-weight: 600; }
+
     /* Answer log */
     .answers h2 { font-size: 1.2rem; margin: 1.5rem 0 .6rem; }
     .answers ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
@@ -273,7 +367,10 @@ const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
       .modal { width: 100%; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); animation: sheet .35s cubic-bezier(.3, 1.3, .5, 1) both; }
       .vote { flex: 1; }
       .join { margin-top: 3vh; padding: 1.5rem 1.1rem; }
-      .row { flex-direction: column; }
+      .join .row { flex-direction: column; }
+      .modes { grid-template-columns: 1fr; }
+      .list { grid-template-columns: 1fr; }
+      .dock .btn { flex: 1; }
     }
   `,
 })
@@ -293,8 +390,10 @@ export class App {
   protected leader = computed(() => {
     const ps = this.s()?.players ?? [];
     const best = Math.max(...ps.map(p => p.score));
-    return ps.filter(p => p.score === best).map(p => p.name).join(' & ');
+    return best > 0 ? ps.filter(p => p.score === best).map(p => p.name).join(' & ') : '';
   });
+  protected filled = computed(() => this.values().filter(v => v.trim().length >= 2).length);
+  protected online = computed(() => this.s()?.players.filter(p => p.online).length ?? 0);
 
   async create() {
     if (!this.myName.trim()) return;
@@ -314,23 +413,33 @@ export class App {
     es.onmessage = e => {
       const st: State = JSON.parse(e.data);
       const wasPlaying = this.s()?.phase === 'playing';
-      // New round (or first state): fields start again with only their letter.
-      if (st.round !== this.s()?.round) this.values.set(st.cols.map(c => c.letter ?? ''));
+      // Practice moves on without a pause, so keep the cursor in the column the player was typing in.
+      const typingIn = this.inputs().findIndex(el => el.nativeElement === document.activeElement);
+      // New round (or first state): fields start again with only their letter. A list in progress survives a reload.
+      if (st.round !== this.s()?.round) {
+        const saved = JSON.parse(localStorage.getItem(this.listKey(st)) ?? 'null');
+        this.values.set(st.mode === 'list' ? (saved?.length === st.rows.length ? saved : st.rows.map(r => r.letter)) : st.cols.map(c => c.letter ?? ''));
+      }
       this.s.set(st);
-      // On desktop, put the cursor in the first open column whenever play (re)starts.
-      if (DESKTOP && st.phase === 'playing' && !wasPlaying) setTimeout(() => this.focus(st.cols.findIndex(c => c.letter)));
+      // On desktop, put the cursor in the first open field whenever play (re)starts.
+      const first = st.mode === 'list' ? this.values().findIndex(v => v.trim().length < 2) : st.cols.findIndex(c => c.letter);
+      if (DESKTOP && st.phase === 'playing' && !wasPlaying) setTimeout(() => this.focus(first));
+      else if (st.mode === 'practice' && typingIn >= 0) setTimeout(() => this.focus(typingIn));
     };
+    // A network blip leaves the stream CONNECTING and the browser retries on its own. CLOSED means the server
+    // refused it (lobby unknown, full, or gone after a server restart): back to the start screen.
     es.onerror = () => {
-      if (this.s()) return; // connected before: EventSource reconnects on its own
-      es.close();
-      this.error.set('Lobby nicht gefunden, voll oder nicht erreichbar.');
+      if (es.readyState !== EventSource.CLOSED) return;
+      const wasIn = !!this.s();
+      this.s.set(null);
+      this.error.set(wasIn ? 'Die Lobby gibt es nicht mehr, zum Beispiel nach einem Server-Neustart. Starte eine neue.' : 'Lobby nicht gefunden, voll oder nicht erreichbar.');
     };
   }
 
   // 1, 2, 3 jump to that column. Digits don't belong in answers, so while playing they are always hotkeys.
   protected hotkey(e: KeyboardEvent) {
     const i = ['1', '2', '3'].indexOf(e.key);
-    if (!DESKTOP || i < 0 || e.ctrlKey || e.metaKey || e.altKey || this.s()?.phase !== 'playing') return;
+    if (!DESKTOP || i < 0 || e.ctrlKey || e.metaKey || e.altKey || this.s()?.phase !== 'playing' || this.s()?.mode === 'list') return;
     e.preventDefault();
     this.focus(i);
   }
@@ -344,9 +453,29 @@ export class App {
 
   // The starting letter can't be removed: it is put back in front if the player deletes it.
   type(i: number, el: HTMLInputElement) {
-    const letter = this.s()!.cols[i].letter!;
+    const st = this.s()!;
+    const letter = (st.mode === 'list' ? st.rows[i].letter : st.cols[i].letter)!;
     if (!el.value.startsWith(letter)) el.value = letter + el.value;
     this.values.update(v => v.map((x, j) => (j === i ? el.value : x)));
+    if (st.mode === 'list') localStorage.setItem(this.listKey(st), JSON.stringify(this.values()));
+  }
+
+  // ponytail: one small localStorage entry per list round; never cleaned up, a few KB at most per lobby.
+  private listKey(st: State) {
+    return `slf-list:${st.code}:${st.round}`;
+  }
+
+  // Enter in a list row jumps to the next empty row; on the last one it hands the list in.
+  protected nextRow(i: number) {
+    const v = this.values();
+    const next = v.findIndex((x, j) => j > i && x.trim().length < 2);
+    const any = next >= 0 ? next : v.findIndex(x => x.trim().length < 2);
+    if (any >= 0) this.focus(any);
+    else this.finishList();
+  }
+
+  protected finishList() {
+    if (this.filled() === this.s()!.rows.length) this.post('finish', { words: this.values() });
   }
 
   voteCount(ok: boolean) {

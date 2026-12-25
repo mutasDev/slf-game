@@ -87,5 +87,66 @@ assert.equal(await post(code, 'submit', { token: a.hello.token, col: 0, word: (L
   assert.equal(s.players.find(p => p.name === 'Anna').score, 1);
   assert.equal(await post(code, 'vote', { token: oldToken, ok: true }), 403, 'old token no longer works');
 }
+// List mode: 26 rows, first complete list is voted on, points add up over rounds, rounds can be voted away.
+{
+  const { code: lc } = await (await fetch(base, { method: 'POST' })).json();
+  const [x, y] = [await joinAs(lc, 'Xena'), await joinAs(lc, 'Yuri')];
+  assert.equal(await post(lc, 'start', { token: x.hello.token, mode: 'list' }), 200);
+  let t = await x.next(t => t.mode === 'list' && t.phase === 'countdown');
+  assert.deepEqual(t.rows, [], 'list is hidden during the countdown');
+  t = await x.next(t => t.mode === 'list' && t.phase === 'playing');
+  assert.equal(t.rows.length, 26);
+  assert.equal(new Set(t.rows.map(r => r.letter)).size, 26, 'every letter once');
+  assert.equal(new Set(t.rows.map(r => r.cat)).size, 26, 'every category once');
+  const words = t.rows.map(r => r.letter + 'xy');
+  assert.equal(await post(lc, 'submit', { token: x.hello.token, col: 0, word: words[0] }), 409, 'no column submits in list mode');
+  assert.equal(await post(lc, 'finish', { token: x.hello.token, words: words.slice(1) }), 409, 'list must be complete');
+  assert.equal(await post(lc, 'finish', { token: x.hello.token, words: words.map((w, i) => i === 3 ? 'Qq' : w) }), 409, 'every word must start with its letter');
+
+  // Xena finishes, Yuri rejects: the round goes on. Xena finishes again, Yuri accepts: 1 point, round over.
+  assert.equal(await post(lc, 'finish', { token: x.hello.token, words }), 200);
+  t = await y.next(t => t.phase === 'voting');
+  assert.equal(t.pending.rows.length, 26); assert.equal(t.pending.rows[0].word, words[0]);
+  await post(lc, 'vote', { token: y.hello.token, ok: false });
+  t = await y.next(t => t.phase === 'playing' && t.answers.length === 1);
+  assert.equal(await post(lc, 'finish', { token: x.hello.token, words }), 200);
+  await post(lc, 'vote', { token: y.hello.token, ok: true });
+  t = await y.next(t => t.phase === 'roundover');
+  assert.equal(t.result.name, 'Xena'); assert.equal(t.players.find(p => p.name === 'Xena').score, 1);
+
+  // Next round keeps the points; both vote to end it -> no point, round over.
+  assert.equal(await post(lc, 'next', { token: y.hello.token }), 200);
+  t = await y.next(t => t.phase === 'playing' && t.listRound === 2);
+  assert.equal(await post(lc, 'skip', { token: y.hello.token }), 200);
+  t = await x.next(t => t.skips.length === 1);
+  assert.equal(t.phase, 'playing', 'one of two is not a majority');
+  await post(lc, 'skip', { token: x.hello.token });
+  t = await x.next(t => t.phase === 'roundover' && t.listRound === 2);
+  assert.equal(t.result, null); assert.equal(t.players.find(p => p.name === 'Xena').score, 1, 'points add up across rounds');
+
+  // A new game resets the points.
+  await post(lc, 'start', { token: x.hello.token, mode: 'list' });
+  t = await x.next(t => t.phase === 'countdown' && t.listRound === 1);
+  assert.ok(t.players.every(p => p.score === 0));
+}
+// Practice: no vote, no clock, letters never run out, and it ends only when someone stops it.
+{
+  const { code: pc } = await (await fetch(base, { method: 'POST' })).json();
+  const [x, y] = [await joinAs(pc, 'Xena'), await joinAs(pc, 'Yuri')];
+  await post(pc, 'start', { token: x.hello.token, mode: 'practice' });
+  let t = await x.next(t => t.mode === 'practice' && t.phase === 'playing');
+  for (let i = 0; i < 30; i++) {
+    const col = t.cols.findIndex(c => c.letter);
+    assert.ok(col >= 0, 'letters never run out');
+    assert.equal(await post(pc, 'submit', { token: x.hello.token, col, word: t.cols[col].letter + 'xy' }), 200);
+    t = await x.next(s => s.round === t.round + 1);
+    assert.equal(t.phase, 'playing', 'no vote, no countdown');
+  }
+  assert.equal(t.players.find(p => p.name === 'Xena').score, 30);
+  await new Promise(r => setTimeout(r, 2500));
+  assert.equal(await post(pc, 'submit', { token: y.hello.token, col: 0, word: t.cols[0].letter + 'xy' }), 200, 'no clock ran out');
+  assert.equal(await post(pc, 'stop', { token: y.hello.token }), 200);
+  assert.deepEqual((await x.next(t => t.phase === 'lobby')).cols, [], 'stopping clears the board');
+}
 console.log('ok', code);
 process.exit(0);
