@@ -1,1 +1,20 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  --green: #3fe05a;
+  --green-soft: #c9f7c4;
+  --ink: #0b3d1e;
+  --muted: #4b7a5a;
+  --bg: #eaffdf;
+  --yellow: #ffd43b;
+  --coral: #ff5d5d;
+  --white: #fff;
+  --radius: 18px;
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background: radial-gradient(circle, #d3f9c9 1.5px, transparent 1.6px) 0 0 / 22px 22px, var(--bg);
+  -webkit-tap-highlight-color: transparent;
+}

@@ -1,4 +1,4 @@
-import { Component, signal, computed } from '@angular/core';
+import { Component, signal, computed, viewChildren, ElementRef } from '@angular/core';
 
 interface Player { id: string; name: string; score: number; online: boolean }
 interface Answer { name: string; letter: string; cat: string; word: string; ok: boolean }
@@ -8,6 +8,7 @@ interface State {
   round: number;
   countdown: number;
   timeLeft: number;
+  roundSeconds: number;
   timedOut: boolean;
   lettersLeft: number;
   cols: { letter: string | null; cat: string }[];
@@ -16,109 +17,264 @@ interface State {
   answers: Answer[];
 }
 
+// Hotkeys and autofocus only where there is a real keyboard and mouse, not on phones and tablets.
+const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 @Component({
   selector: 'app-root',
+  host: { '(document:keydown)': 'hotkey($event)' },
   template: `
-    <h1>Stadt, Land, Fluss</h1>
-
     @if (!s()) {
-      <div class="join">
-        <label>Dein Name <input #name maxlength="20" [value]="myName" (input)="myName = name.value" /></label>
-        <button (click)="create()" [disabled]="!myName.trim()">Neue Lobby</button>
-        <span>oder</span>
-        <label>Code <input #code placeholder="horse-duck-country" [value]="joinCode" (input)="joinCode = code.value" (keydown.enter)="connect(joinCode)" /></label>
-        <button (click)="connect(joinCode)" [disabled]="!myName.trim() || !joinCode.trim()">Beitreten</button>
+      <main class="join card pop">
+        <h1 class="logo">Stadt<span>,</span> Land<span>,</span> Fluss</h1>
+        <p class="tagline">Das Wortspiel. Live mit Freunden.</p>
+        <label class="field">Dein Name
+          <input #name maxlength="20" autocomplete="nickname" [value]="myName" (input)="myName = name.value" (keydown.enter)="create()" />
+        </label>
+        <button class="btn big" (click)="create()" [disabled]="!myName.trim()">Neue Lobby</button>
+        <div class="or"><span>oder beitreten</span></div>
+        <div class="row">
+          <input #code class="code-input" placeholder="horse-duck-country" aria-label="Lobby-Code" autocapitalize="off" autocorrect="off" spellcheck="false"
+                 [value]="joinCode" (input)="joinCode = code.value" (keydown.enter)="connect(joinCode)" />
+          <button class="btn alt" (click)="connect(joinCode)" [disabled]="!myName.trim() || !joinCode.trim()">Beitreten</button>
+        </div>
         @if (error()) { <p class="error">{{ error() }}</p> }
-      </div>
+      </main>
     } @else {
       @let st = s()!;
-      <p class="bar">
-        Lobby <code>{{ st.code }}</code>
+      <header class="top">
+        <h1 class="logo small">Stadt<span>,</span> Land<span>,</span> Fluss</h1>
+        <div class="code-pill" title="Lobby-Code">#&nbsp;<b>{{ st.code }}</b></div>
+      </header>
+
+      <ul class="players" aria-label="Punkte">
         @for (p of st.players; track p.id) {
-          <span class="player" [class.me]="p.id === me?.id" [class.offline]="!p.online" [title]="p.online ? '' : 'offline'">{{ p.name }}: {{ p.score }}</span>
+          <li class="player" [class.me]="p.id === me?.id" [class.offline]="!p.online" [title]="p.online ? '' : 'offline'">
+            <span class="avatar">{{ p.name[0].toUpperCase() }}</span>{{ p.name }}<b>{{ p.score }}</b>
+          </li>
         }
-      </p>
+      </ul>
 
       @if (st.phase === 'lobby' || st.phase === 'over') {
-        <div class="panel">
-          @if (st.phase === 'over') { <p><strong>Alle Buchstaben gespielt! Gewonnen hat {{ leader() }}.</strong></p> }
-          @else { <p>Teile den Code <code>{{ st.code }}</code>. Wer will, startet das Spiel.</p> }
-          <button (click)="post('start')">{{ st.phase === 'over' ? 'Neues Spiel' : 'Spiel starten' }}</button>
-        </div>
+        <section class="card panel pop">
+          @if (st.phase === 'over') {
+            <div class="trophy">🏆</div>
+            <h2>{{ leader() }} gewinnt!</h2>
+            <p>Alle Buchstaben sind gespielt.</p>
+          } @else {
+            <h2>Warten auf Mitspieler</h2>
+            <p>Teile den Code <b class="mark">{{ st.code }}</b>. Wer will, startet das Spiel.</p>
+          }
+          <button class="btn big" (click)="post('start')">{{ st.phase === 'over' ? 'Nochmal spielen' : 'Spiel starten' }}</button>
+        </section>
       }
 
-      @if (st.cols.length) {
-        <div class="grid">
-          @for (c of st.cols; track $index) { <div class="letter">{{ c.letter ?? '–' }}</div> }
-          @for (c of st.cols; track $index) { <div class="cat">{{ c.letter ? c.cat : '' }}</div> }
-          @for (c of st.cols; track $index; let i = $index) {
-            <input
-              [value]="values()[i]"
-              [disabled]="!c.letter || st.phase !== 'playing'"
-              [attr.aria-label]="c.cat + ' mit ' + c.letter"
-              (input)="type(i, $any($event.target))"
-              (keydown.enter)="post('submit', { col: i, word: values()[i] })" />
+      @if (st.cols.length && st.phase !== 'over') {
+        <div class="timer" [class.warn]="st.timeLeft <= 10" [class.low]="st.timeLeft <= 5" role="timer" [attr.aria-label]="st.timeLeft + ' Sekunden'">
+          <div class="bar"><div class="fill" [style.width.%]="(st.timeLeft / st.roundSeconds) * 100"></div></div>
+          <span class="secs">{{ st.timeLeft }}s</span>
+        </div>
+
+        <div class="board">
+          @for (c of st.cols; track s()!.round + ':' + $index; let i = $index) {
+            <div class="card column pop" [class.done]="!c.letter" [style.animation-delay.ms]="i * 70">
+              @if (desktop && c.letter) { <kbd class="key" aria-hidden="true">{{ i + 1 }}</kbd> }
+              <div class="letter">{{ c.letter ?? '✓' }}</div>
+              <div class="cat">{{ c.letter ? c.cat : 'Alle Buchstaben gespielt' }}</div>
+              <input #answer
+                [value]="values()[i]"
+                [disabled]="!c.letter || st.phase !== 'playing'"
+                [attr.aria-label]="c.cat + ' mit ' + c.letter"
+                [attr.aria-keyshortcuts]="desktop ? '' + (i + 1) : null"
+                autocomplete="off" autocapitalize="sentences" enterkeyhint="send"
+                (input)="type(i, $any($event.target))"
+                (keydown.enter)="post('submit', { col: i, word: values()[i] })" />
+            </div>
           }
         </div>
-        <p class="info">
-          <span class="timer" [class.low]="st.timeLeft <= 5" role="timer">⏱ {{ st.timeLeft }} s</span>
-          @if (st.phase === 'voting') { (pausiert) } · Noch {{ st.lettersLeft }} Buchstaben im Beutel
+        <p class="hint">
+          Noch {{ st.lettersLeft }} Buchstaben im Beutel
+          @if (desktop) { · Spalte wählen mit <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, abschicken mit <kbd>Enter</kbd> }
         </p>
       }
 
       @if (st.phase === 'voting' && st.pending; as p) {
-        <div class="panel vote">
-          <p><b>{{ p.name }}</b>: {{ p.cat }} mit <b>{{ p.letter }}</b></p>
-          <p class="word">{{ p.word }}</p>
-          @if (p.playerId === me?.id) {
-            <p>Die anderen stimmen ab…</p>
-          } @else {
-            <button [class.chosen]="p.votes[me!.id] === true" (click)="post('vote', { ok: true })" aria-label="Richtig">👍</button>
-            <button [class.chosen]="p.votes[me!.id] === false" (click)="post('vote', { ok: false })" aria-label="Falsch">👎</button>
-          }
-          <p class="info">{{ voteCount(true) }} 👍 · {{ voteCount(false) }} 👎 · {{ voters() }} Stimmen möglich</p>
+        <div class="overlay">
+          <section class="card modal pop" role="dialog" aria-label="Abstimmung">
+            <p class="who"><b>{{ p.name }}</b> sagt</p>
+            <p class="claim"><span class="letter mini">{{ p.letter }}</span>{{ p.cat }}</p>
+            <p class="word">{{ p.word }}</p>
+            @if (p.playerId === me?.id) {
+              <p class="wait">Die anderen stimmen ab<span class="dots">…</span></p>
+            } @else {
+              <div class="votes">
+                <button class="btn vote yes" [class.chosen]="p.votes[me!.id] === true" (click)="post('vote', { ok: true })" aria-label="Richtig">👍</button>
+                <button class="btn vote no" [class.chosen]="p.votes[me!.id] === false" (click)="post('vote', { ok: false })" aria-label="Falsch">👎</button>
+              </div>
+            }
+            <p class="tally">{{ voteCount(true) }} 👍 · {{ voteCount(false) }} 👎 · {{ voters() }} {{ voters() === 1 ? 'Stimme' : 'Stimmen' }} möglich</p>
+          </section>
         </div>
       }
 
       @if (st.phase === 'countdown') {
-        @if (st.timedOut) { <p class="panel">Zeit abgelaufen! Niemand bekommt einen Punkt, es gibt neue Kategorien.</p> }
-        <div class="countdown" aria-live="polite">{{ st.countdown }}</div>
+        <div class="overlay countdown" aria-live="polite">
+          @if (st.timedOut) { <p class="card banner pop">⏰ Zeit abgelaufen! Neue Kategorien.</p> }
+          @for (n of [st.countdown]; track n) { <div class="number">{{ n }}</div> }
+        </div>
       }
 
       @if (st.answers.length) {
-        <ol class="answers">
-          @for (a of st.answers; track $index) {
-            <li [class.no]="!a.ok">{{ a.ok ? '✓' : '✗' }} <b>{{ a.letter }}</b> · {{ a.cat }}: {{ a.word }} ({{ a.name }})</li>
-          }
-        </ol>
+        <section class="answers">
+          <h2>Bisher</h2>
+          <ol>
+            @for (a of st.answers.slice().reverse(); track $index) {
+              <li [class.no]="!a.ok">
+                <span class="badge">{{ a.ok ? '✓' : '✗' }}</span>
+                <span class="letter mini">{{ a.letter }}</span>
+                <span class="what"><b>{{ a.word }}</b><small>{{ a.cat }} · {{ a.name }}</small></span>
+              </li>
+            }
+          </ol>
+        </section>
       }
     }
   `,
   styles: `
-    :host { display: block; max-width: 900px; margin: 2rem auto; font-family: system-ui, sans-serif; padding: 0 1rem; }
-    .join { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
-    .join label { display: flex; flex-direction: column; gap: .25rem; }
-    .bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
-    .player { background: #eee; border-radius: 1rem; padding: .2rem .7rem; }
-    .player.me { background: #ffd8b0; }
+    :host { display: block; max-width: 960px; margin: 0 auto; padding: max(1rem, env(safe-area-inset-top)) 1rem 3rem; }
+
+    /* Building blocks: thick ink outline + hard drop shadow = the cartoon "sticker" look. */
+    .card { background: var(--white); border: 3px solid var(--ink); border-radius: var(--radius); box-shadow: 0 6px 0 var(--ink); }
+    .btn {
+      font: inherit; font-weight: 800; font-size: 1.05rem; color: var(--ink); cursor: pointer;
+      background: var(--green); border: 3px solid var(--ink); border-radius: 14px; padding: .7rem 1.2rem;
+      box-shadow: 0 5px 0 var(--ink); transition: transform .12s, box-shadow .12s, background .12s;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 7px 0 var(--ink); }
+    .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn.alt { background: var(--yellow); }
+    .btn.big { font-size: 1.25rem; padding: .85rem 1.6rem; }
+    input {
+      font: inherit; font-size: 1.25rem; font-weight: 700; color: var(--ink); width: 100%;
+      background: var(--white); border: 3px solid var(--ink); border-radius: 12px; padding: .6rem .8rem;
+      transition: box-shadow .15s;
+    }
+    input:focus { outline: none; box-shadow: 0 0 0 4px var(--yellow); }
+    input:disabled { background: #f1f7ee; color: var(--muted); }
+    kbd { font: inherit; font-weight: 800; font-size: .8em; background: var(--white); border: 2px solid var(--ink); border-radius: 6px; padding: 0 .35em; box-shadow: 0 2px 0 var(--ink); }
+
+    .logo { font-size: clamp(2rem, 7vw, 3.2rem); font-weight: 900; letter-spacing: -.02em; margin: 0; line-height: 1.05; color: var(--ink); text-shadow: 3px 3px 0 var(--green); }
+    .logo span { color: var(--green); text-shadow: none; }
+    .logo.small { font-size: clamp(1.3rem, 4.5vw, 1.8rem); text-shadow: 2px 2px 0 var(--green); }
+
+    /* Join screen */
+    .join { max-width: 440px; margin: 6vh auto 0; padding: 2rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; text-align: center; }
+    .tagline { margin: -.4rem 0 .4rem; color: var(--muted); font-weight: 700; }
+    .field { display: flex; flex-direction: column; gap: .35rem; text-align: left; font-weight: 800; }
+    .or { display: flex; align-items: center; gap: .75rem; color: var(--muted); font-weight: 700; font-size: .9rem; }
+    .or::before, .or::after { content: ''; flex: 1; border-top: 2px dashed var(--green); }
+    .row { display: flex; gap: .6rem; }
+    .row input { min-width: 0; font-size: 1.05rem; }
+    .error { margin: 0; color: #b4231f; font-weight: 800; }
+
+    /* Game header */
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .code-pill { background: var(--yellow); border: 3px solid var(--ink); border-radius: 999px; padding: .3rem .9rem; box-shadow: 0 4px 0 var(--ink); font-weight: 700; user-select: all; }
+    .players { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 1rem 0; }
+    .player { display: flex; align-items: center; gap: .45rem; background: var(--white); border: 2px solid var(--ink); border-radius: 999px; padding: .2rem .35rem .2rem .25rem; font-weight: 700; }
+    .player b { background: var(--ink); color: var(--white); border-radius: 999px; min-width: 1.7em; text-align: center; padding: 0 .4em; }
+    .player.me { background: var(--green-soft); }
     .player.offline { opacity: .45; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem 1rem; text-align: center; }
-    .letter { font-size: 3rem; font-weight: 700; }
-    .cat { font-weight: 600; min-height: 2.5em; display: flex; align-items: center; justify-content: center; }
-    input { font-size: 1.25rem; padding: .5rem; width: 100%; box-sizing: border-box; }
-    .join input { width: 14rem; }
-    button { font-size: 1rem; padding: .5rem 1rem; cursor: pointer; }
-    .panel { border: 2px solid #f76b15; border-radius: .5rem; padding: 1rem; margin: 1rem 0; text-align: center; }
-    .vote button { font-size: 2rem; margin: 0 .5rem; }
-    .vote button.chosen { outline: 3px solid #f76b15; }
-    .word { font-size: 2rem; font-weight: 700; margin: .25rem; }
-    .countdown { font-size: 5rem; font-weight: 700; text-align: center; color: #f76b15; }
-    .info { color: #666; }
-    .timer { font-weight: 700; color: #111; font-variant-numeric: tabular-nums; }
-    .timer.low { color: #c00; }
-    .error { color: #c00; width: 100%; }
-    .answers { line-height: 1.6; }
-    .answers .no { color: #999; text-decoration: line-through; }
+    .avatar { display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--green); border: 2px solid var(--ink); font-weight: 900; }
+
+    .panel { padding: 1.6rem; margin: 1rem 0; text-align: center; }
+    .panel h2 { margin: 0 0 .3rem; font-size: 1.6rem; }
+    .panel p { margin: 0 0 1.2rem; }
+    .mark { background: var(--yellow); padding: 0 .3em; border-radius: 6px; }
+    .trophy { font-size: 3.5rem; animation: bob 1.4s ease-in-out infinite; }
+
+    /* Timer */
+    .timer { display: flex; align-items: center; gap: .75rem; margin: .5rem 0 1rem; }
+    .bar { flex: 1; height: 18px; background: var(--white); border: 3px solid var(--ink); border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; background: var(--green); transition: width 1s linear, background .3s; }
+    .secs { font-weight: 900; font-size: 1.3rem; min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
+    .timer.warn .fill { background: var(--yellow); }
+    .timer.low .fill { background: var(--coral); }
+    .timer.low .secs { color: #c4221d; animation: pulse 1s ease-in-out infinite; }
+
+    /* Board: three columns on wide screens, stacked rows on phones */
+    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; }
+    .column { position: relative; padding: 1.1rem; display: flex; flex-direction: column; align-items: center; gap: .7rem; text-align: center; transition: transform .15s, box-shadow .15s; }
+    .column:focus-within { transform: translateY(-3px); box-shadow: 0 9px 0 var(--ink); }
+    .column.done { opacity: .55; }
+    .letter {
+      display: grid; place-items: center; width: 4.6rem; height: 4.6rem; flex: none;
+      font-size: 3rem; font-weight: 900; color: var(--white); background: var(--green);
+      border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
+      -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; transform: rotate(-3deg);
+    }
+    .column:nth-child(2) .letter { transform: rotate(2deg); }
+    .column:nth-child(3) .letter { transform: rotate(-1deg); }
+    .letter.mini { width: 1.9rem; height: 1.9rem; font-size: 1.1rem; border-width: 2px; border-radius: 8px; box-shadow: 0 2px 0 var(--ink); -webkit-text-stroke: 1px var(--ink); transform: none; }
+    .cat { font-weight: 800; font-size: 1.1rem; min-height: 2.6em; display: flex; align-items: center; }
+    .key { position: absolute; top: .55rem; left: .55rem; background: var(--yellow); }
+    .hint { color: var(--muted); font-weight: 600; text-align: center; margin: 1.2rem 0; line-height: 1.8; }
+
+    /* Overlays: vote and countdown pause the game for everyone */
+    .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 1rem; background: rgba(11, 61, 30, .55); backdrop-filter: blur(3px); }
+    .modal { width: min(440px, 100%); padding: 1.5rem; text-align: center; }
+    .modal p { margin: .3rem 0; }
+    .who { color: var(--muted); }
+    .claim { display: flex; align-items: center; justify-content: center; gap: .5rem; font-weight: 800; font-size: 1.1rem; }
+    .word { font-size: clamp(2rem, 9vw, 2.8rem); font-weight: 900; word-break: break-word; margin: .6rem 0 !important; }
+    .votes { display: flex; justify-content: center; gap: 1rem; margin: 1rem 0 .6rem; }
+    .vote { font-size: 2.4rem; padding: .4rem 1.4rem; background: var(--white); }
+    .vote.yes.chosen { background: var(--green); }
+    .vote.no.chosen { background: var(--coral); }
+    .tally, .wait { color: var(--muted); font-weight: 700; }
+    .dots { display: inline-block; animation: pulse 1.2s ease-in-out infinite; }
+    .countdown .number {
+      display: grid; place-items: center; width: 9rem; height: 9rem; border-radius: 50%;
+      font-size: 5.5rem; font-weight: 900; background: var(--yellow); border: 4px solid var(--ink); box-shadow: 0 8px 0 var(--ink);
+      animation: count .9s cubic-bezier(.3, 1.6, .5, 1) both;
+    }
+    .banner { padding: .8rem 1.2rem; font-weight: 800; margin: 0; }
+
+    /* Answer log */
+    .answers h2 { font-size: 1.2rem; margin: 1.5rem 0 .6rem; }
+    .answers ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+    .answers li { display: flex; align-items: center; gap: .6rem; background: var(--white); border: 2px solid var(--ink); border-radius: 14px; padding: .45rem .7rem; }
+    .answers .what { display: flex; flex-direction: column; min-width: 0; }
+    .answers small { color: var(--muted); font-weight: 600; }
+    .badge { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; flex: none; font-weight: 900; background: var(--green); border: 2px solid var(--ink); }
+    .answers li.no { opacity: .6; }
+    .answers li.no .badge { background: var(--coral); }
+    .answers li.no b { text-decoration: line-through; }
+
+    /* Motion: a little bounce, not a circus */
+    .pop { animation: pop .45s cubic-bezier(.3, 1.5, .5, 1) both; }
+    @keyframes pop { from { opacity: 0; transform: scale(.85) translateY(10px); } }
+    @keyframes count { from { opacity: 0; transform: scale(.4); } 60% { opacity: 1; } }
+    @keyframes bob { 50% { transform: translateY(-8px) rotate(-6deg); } }
+    @keyframes pulse { 50% { opacity: .45; } }
+    @keyframes sheet { from { transform: translateY(100%); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+    /* Phones: each column becomes a row (letter left, category and input right). The vote slides up as a bottom sheet. */
+    @media (max-width: 640px) {
+      :host { padding-left: .75rem; padding-right: .75rem; }
+      .board { grid-template-columns: 1fr; gap: .9rem; }
+      .column { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'letter cat' 'letter input'; align-items: center; gap: .4rem .8rem; text-align: left; padding: .8rem; }
+      .letter { grid-area: letter; width: 3.8rem; height: 3.8rem; font-size: 2.4rem; }
+      .cat { grid-area: cat; min-height: 0; font-size: 1rem; }
+      .column input { grid-area: input; font-size: 1.1rem; padding: .5rem .65rem; }
+      .overlay:not(.countdown) { justify-content: flex-end; padding: 0; }
+      .modal { width: 100%; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); animation: sheet .35s cubic-bezier(.3, 1.3, .5, 1) both; }
+      .vote { flex: 1; }
+      .join { margin-top: 3vh; padding: 1.5rem 1.1rem; }
+      .row { flex-direction: column; }
+    }
   `,
 })
 export class App {
@@ -126,10 +282,12 @@ export class App {
   protected values = signal<string[]>([]);
   protected error = signal('');
   protected me: { id: string; token: string } | null = null;
+  protected readonly desktop = DESKTOP;
   // Remembered so a reload can rejoin the same seat with one click.
   protected myName = localStorage.getItem('name') ?? '';
   protected joinCode = localStorage.getItem('code') ?? '';
   private es?: EventSource;
+  private inputs = viewChildren<ElementRef<HTMLInputElement>>('answer');
 
   protected voters = computed(() => this.s()!.players.filter(p => p.online && p.id !== this.s()!.pending?.playerId).length);
   protected leader = computed(() => {
@@ -139,6 +297,7 @@ export class App {
   });
 
   async create() {
+    if (!this.myName.trim()) return;
     const r = await fetch('/api/lobby', { method: 'POST' });
     this.connect((await r.json()).code);
   }
@@ -154,15 +313,33 @@ export class App {
     es.addEventListener('hello', e => (this.me = JSON.parse((e as MessageEvent).data)));
     es.onmessage = e => {
       const st: State = JSON.parse(e.data);
+      const wasPlaying = this.s()?.phase === 'playing';
       // New round (or first state): fields start again with only their letter.
       if (st.round !== this.s()?.round) this.values.set(st.cols.map(c => c.letter ?? ''));
       this.s.set(st);
+      // On desktop, put the cursor in the first open column whenever play (re)starts.
+      if (DESKTOP && st.phase === 'playing' && !wasPlaying) setTimeout(() => this.focus(st.cols.findIndex(c => c.letter)));
     };
     es.onerror = () => {
       if (this.s()) return; // connected before: EventSource reconnects on its own
       es.close();
       this.error.set('Lobby nicht gefunden, voll oder nicht erreichbar.');
     };
+  }
+
+  // 1, 2, 3 jump to that column. Digits don't belong in answers, so while playing they are always hotkeys.
+  protected hotkey(e: KeyboardEvent) {
+    const i = ['1', '2', '3'].indexOf(e.key);
+    if (!DESKTOP || i < 0 || e.ctrlKey || e.metaKey || e.altKey || this.s()?.phase !== 'playing') return;
+    e.preventDefault();
+    this.focus(i);
+  }
+
+  private focus(i: number) {
+    const el = this.inputs()[i]?.nativeElement;
+    if (!el || el.disabled) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
   }
 
   // The starting letter can't be removed: it is put back in front if the player deletes it.

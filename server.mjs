@@ -40,7 +40,7 @@ function createLobby() {
 function view(l) {
   const p = l.pending;
   return {
-    code: l.code, phase: l.phase, round: l.round, countdown: l.countdown, timeLeft: l.timeLeft, timedOut: l.timedOut,
+    code: l.code, phase: l.phase, round: l.round, countdown: l.countdown, timeLeft: l.timeLeft, roundSeconds: ROUND_SECONDS, timedOut: l.timedOut,
     lettersLeft: l.pool.length, answers: l.answers,
     // The next round's letters and categories stay secret until its countdown is over.
     cols: l.phase === 'countdown' ? [] : l.cols.map(c => ({ letter: c.letter, cat: c.cat })),
